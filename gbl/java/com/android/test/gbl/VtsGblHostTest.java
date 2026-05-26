@@ -125,7 +125,7 @@ public class VtsGblHostTest extends BaseHostJUnit4Test {
         assertTrue("Found EFI application", extractBootEfi(androidEsp, bootEfi));
 
         File gblsigntool = mBuildHelper.getTestFile("gblsigntool");
-        File gblPublicKey = new File(mBuildHelper.getTestFile("gbl"), "202504/gbl_key_pub.pem");
+        File gblPublicKey = new File(mBuildHelper.getTestFile("gbl"), "202605/gbl_key_pub.pem");
 
         CommandResult result = logCommandResult("gblsigntool info",
                 new RunUtil().runTimedCmd(
