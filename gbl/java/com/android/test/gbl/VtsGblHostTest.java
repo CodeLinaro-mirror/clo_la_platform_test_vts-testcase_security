@@ -20,6 +20,7 @@ import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
@@ -123,7 +124,16 @@ public class VtsGblHostTest extends BaseHostJUnit4Test {
                 device.pullFile(androidEspDevPath, androidEsp));
 
         File bootEfi = new File(mTempDir, "boot.efi");
-        assertTrue("Found EFI application", extractBootEfi(androidEsp, bootEfi));
+        final long boardApiLevel = device.getIntProperty("ro.board.api_level", -1);
+        assertNotEquals(-1, boardApiLevel);
+        if (boardApiLevel <= 202604) {
+            if (!extractBootEfi(androidEsp, bootEfi)) {
+                CLog.w("Fallback to raw partition verification scheme");
+                bootEfi = androidEsp;
+            }
+        } else {
+            assertTrue("Found EFI application", extractBootEfi(androidEsp, bootEfi));
+        }
 
         File gblsigntool = mBuildHelper.getTestFile("gblsigntool");
         File gblPublicKey = new File(mBuildHelper.getTestFile("gbl"), "202605/gbl_key_pub.pem");
