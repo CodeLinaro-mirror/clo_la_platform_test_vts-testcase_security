@@ -16,7 +16,7 @@
 
 package com.android.test.gbl;
 
-import static org.hamcrest.CoreMatchers.not;
+import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.Assert.assertEquals;
@@ -46,12 +46,14 @@ import org.junit.runner.RunWith;
 public class VtsGblHostTest extends BaseHostJUnit4Test {
     private File mTempDir;
     private CompatibilityBuildHelper mBuildHelper;
+    private String mGblVersionProp;
 
     @Before
     public final void setUp() throws DeviceNotAvailableException, IOException {
         ITestDevice device = getDevice();
-        final long gblVersion = device.getIntProperty("ro.boot.gbl.version", -1L);
-        assumeThat("GBL version prop", gblVersion, not(-1L));
+
+        mGblVersionProp = device.getProperty("ro.boot.gbl.version");
+        assumeThat("GBL version prop", mGblVersionProp, notNullValue());
 
         mTempDir = FileUtil.createTempDir("VtsGblHostTest");
         mBuildHelper = new CompatibilityBuildHelper(getBuild());
@@ -74,10 +76,9 @@ public class VtsGblHostTest extends BaseHostJUnit4Test {
     @Test
     public void testSystemProperties() throws DeviceNotAvailableException, NumberFormatException {
         ITestDevice device = getDevice();
-        final long gblVersion = device.getIntProperty("ro.boot.gbl.version", -1);
         final String gblBuildNumber = device.getProperty("ro.boot.gbl.build_number");
 
-        CLog.i("GBL version: %s", gblVersion);
+        CLog.i("GBL version: %s", mGblVersionProp);
         CLog.i("GBL build_number: %s", gblBuildNumber);
 
         assertNotNull(gblBuildNumber);
