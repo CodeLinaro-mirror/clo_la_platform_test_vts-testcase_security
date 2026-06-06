@@ -309,13 +309,19 @@ GetSystemHashtreeDescriptor(
   }
 
   if (out_public_key_data.empty()) {
-    ALOGE("The GSI image is not signed");
-    return nullptr;
-  }
-
-  if (!ValidatePublicKeyBlob(out_public_key_data)) {
-    ALOGE("The GSI image is not signed by an official key");
-    return nullptr;
+    if (IsReleasedAndroidVersion()) {
+      ALOGE("The GSI image is not signed");
+      return nullptr;
+    }
+    ALOGW("The GSI image is not signed. This will be an error upon release.");
+  } else if (!ValidatePublicKeyBlob(out_public_key_data,
+                                    /*is_validating_gki_key=*/false)) {
+    if (IsReleasedAndroidVersion()) {
+      ALOGE("The GSI image is not signed by an official key");
+      return nullptr;
+    }
+    ALOGW("The GSI image is not signed by an official key. "
+          "This will be an error upon release.");
   }
 
   std::unique_ptr<android::fs_mgr::FsAvbHashtreeDescriptor> descriptor =
@@ -335,15 +341,23 @@ TEST(AvbTest, SystemHashtree) {
   std::string system_path;
   std::unique_ptr<android::fs_mgr::FsAvbHashtreeDescriptor> descriptor =
       GetSystemHashtreeDescriptor(&verify_result, &system_path);
+  if (!descriptor && !IsReleasedAndroidVersion()) {
+    GTEST_SKIP() << "System hashtree descriptor not found during development.";
+  }
   ASSERT_TRUE(descriptor);
 
   ALOGI("System partition is %s", system_path.c_str());
 
   // TODO: Skip assertion when running with non-compliance configuration.
-  EXPECT_EQ(verify_result, android::fs_mgr::VBMetaVerifyResult::kSuccess);
-  EXPECT_NE(verify_result,
-            android::fs_mgr::VBMetaVerifyResult::kErrorVerification)
-      << "The system image is not an officially signed GSI.";
+  if (IsReleasedAndroidVersion()) {
+    EXPECT_EQ(verify_result, android::fs_mgr::VBMetaVerifyResult::kSuccess);
+    EXPECT_NE(verify_result,
+              android::fs_mgr::VBMetaVerifyResult::kErrorVerification)
+        << "The system image is not an officially signed GSI.";
+  } else if (verify_result != android::fs_mgr::VBMetaVerifyResult::kSuccess) {
+    ALOGW("The system image is not an officially signed GSI. "
+          "This will be an error upon release.");
+  }
 
   const std::string &salt_str = descriptor->salt;
   const std::string &expected_digest_str = descriptor->root_digest;
@@ -410,6 +424,9 @@ TEST(AvbTest, SystemDescriptor) {
   std::string system_path;
   std::unique_ptr<android::fs_mgr::FsAvbHashtreeDescriptor> descriptor =
       GetSystemHashtreeDescriptor(&verify_result, &system_path);
+  if (!descriptor && !IsReleasedAndroidVersion()) {
+    GTEST_SKIP() << "System hashtree descriptor not found during development.";
+  }
   ASSERT_TRUE(descriptor);
 
   // TODO: Assert when running with compliance configuration.

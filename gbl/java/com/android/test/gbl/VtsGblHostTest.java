@@ -16,9 +16,11 @@
 
 package com.android.test.gbl;
 
-import static org.hamcrest.CoreMatchers.not;
+import static org.hamcrest.CoreMatchers.notNullValue;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
@@ -45,12 +47,14 @@ import org.junit.runner.RunWith;
 public class VtsGblHostTest extends BaseHostJUnit4Test {
     private File mTempDir;
     private CompatibilityBuildHelper mBuildHelper;
+    private String mGblVersionProp;
 
     @Before
     public final void setUp() throws DeviceNotAvailableException, IOException {
         ITestDevice device = getDevice();
-        final long gblVersion = device.getIntProperty("ro.boot.gbl.version", -1L);
-        assumeThat("GBL version prop", gblVersion, not(-1L));
+
+        mGblVersionProp = device.getProperty("ro.boot.gbl.version");
+        assumeThat("GBL version prop", mGblVersionProp, notNullValue());
 
         mTempDir = FileUtil.createTempDir("VtsGblHostTest");
         mBuildHelper = new CompatibilityBuildHelper(getBuild());
@@ -73,10 +77,9 @@ public class VtsGblHostTest extends BaseHostJUnit4Test {
     @Test
     public void testSystemProperties() throws DeviceNotAvailableException, NumberFormatException {
         ITestDevice device = getDevice();
-        final long gblVersion = device.getIntProperty("ro.boot.gbl.version", -1);
         final String gblBuildNumber = device.getProperty("ro.boot.gbl.build_number");
 
-        CLog.i("GBL version: %s", gblVersion);
+        CLog.i("GBL version: %s", mGblVersionProp);
         CLog.i("GBL build_number: %s", gblBuildNumber);
 
         assertNotNull(gblBuildNumber);
@@ -87,20 +90,53 @@ public class VtsGblHostTest extends BaseHostJUnit4Test {
 
         assertThat("Invalid build ID", gblBuildNumber, matchesPattern("P?[0-9]+"));
 
-        if (gblBuildNumber.startsWith("P")) {
-            CLog.i("Skipping rest of test because GBL is presubmit build");
-            return;
+        final long gblFwApiLevel = device.getIntProperty("ro.boot.gbl.fw.api_level", -1);
+        assertThat("Invalid ro.boot.gbl.fw.api_level", gblFwApiLevel, greaterThanOrEqualTo(202604L));
+    }
+
+    private boolean extractBootEfi(File esp, File out) throws IOException {
+        File mtools = mBuildHelper.getTestFile("mtools");
+        for (String efiName :
+                new String[] {"::/EFI/BOOT/BOOTAA64.EFI", "::/EFI/BOOT/BOOTX64.EFI"}) {
+            out.delete();
+            CommandResult result = new RunUtil().runTimedCmd(3000, mtools.getAbsolutePath(), "-c",
+                    "mcopy", "-i", esp.getAbsolutePath(),
+                    "-n", // Don't complain about overwrite
+                    efiName, out.getAbsolutePath());
+            if (CommandStatus.SUCCESS.equals(result.getStatus())) {
+                CLog.i("Found EFI application: " + efiName);
+                return true;
+            }
         }
+        return false;
     }
 
     @Test
     public void testCertificate() throws DeviceNotAvailableException, IOException {
         ITestDevice device = getDevice();
+
+        String slotSuffix = device.getProperty("ro.boot.slot_suffix");
+        assertNotNull("ro.boot.slot_suffix must be defined", slotSuffix);
+
+        String androidEspDevPath = "/dev/block/by-name/android_esp" + slotSuffix;
+        File androidEsp = new File(mTempDir, "android_esp");
+        assertTrue("Fetch " + androidEspDevPath + " partition",
+                device.pullFile(androidEspDevPath, androidEsp));
+
         File bootEfi = new File(mTempDir, "boot.efi");
-        assertTrue("Pull efisp partition", device.pullFile("/dev/block/by-name/efisp", bootEfi));
+        final long boardApiLevel = device.getIntProperty("ro.board.api_level", -1);
+        assertNotEquals(-1, boardApiLevel);
+        if (boardApiLevel <= 202604) {
+            if (!extractBootEfi(androidEsp, bootEfi)) {
+                CLog.w("Fallback to raw partition verification scheme");
+                bootEfi = androidEsp;
+            }
+        } else {
+            assertTrue("Found EFI application", extractBootEfi(androidEsp, bootEfi));
+        }
 
         File gblsigntool = mBuildHelper.getTestFile("gblsigntool");
-        File gblPublicKey = new File(mBuildHelper.getTestFile("gbl"), "202504/gbl_key_pub.pem");
+        File gblPublicKey = new File(mBuildHelper.getTestFile("gbl"), "202605/gbl_key_pub.pem");
 
         CommandResult result = logCommandResult("gblsigntool info",
                 new RunUtil().runTimedCmd(
