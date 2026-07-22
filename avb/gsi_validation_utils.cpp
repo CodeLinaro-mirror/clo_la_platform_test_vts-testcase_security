@@ -196,6 +196,8 @@ static bool IsUserBuild() {
   return android::base::GetProperty("ro.build.type", "") == "user";
 }
 
+bool IsPcDevice() { return DeviceSupportsFeature("android.hardware.type.pc"); }
+
 // Returns whether the Play Store is installed for this build
 // For User builds, check the Play Store package is user cert signed
 // For Userdebug just check if the Play Store package exists.
