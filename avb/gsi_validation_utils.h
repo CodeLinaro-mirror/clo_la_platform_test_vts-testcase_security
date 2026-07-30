@@ -109,3 +109,5 @@ bool IsAutomotiveDevice();
 bool IsTvDevice();
 
 bool IsGoDevice();
+
+bool IsPcDevice();

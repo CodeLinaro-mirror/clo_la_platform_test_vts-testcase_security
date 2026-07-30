@@ -386,10 +386,13 @@ class GkiComplianceTest : public testing::Test {
 
     product_first_api_level = GetProductFirstApiLevel();
 
-    /* Skip for non-arm64 kernels that do not mandate GKI yet. */
-    if (runtime_info->hardwareId() != "aarch64" &&
-        runtime_info->hardwareId() != "armv8l") {
-      GTEST_SKIP() << "Exempt from GKI test on non-arm64 kernel devices";
+    /* Skip for non-arm64 and non-desktop x86 kernels that do not mandate GKI
+     * yet. */
+    if (!(runtime_info->hardwareId() == "aarch64" ||
+          runtime_info->hardwareId() == "armv8l" ||
+          (runtime_info->hardwareId() == "x86_64" && IsPcDevice()))) {
+      GTEST_SKIP()
+          << "Exempt from GKI test on non-arm64 and non-desktop x86 kernels";
     }
 
     GTEST_LOG_(INFO) << runtime_info->osName() << " "
