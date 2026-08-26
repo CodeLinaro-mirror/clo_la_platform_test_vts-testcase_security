@@ -167,6 +167,7 @@ class BuiltWithDdkTest : public testing::Test {
     }
 
     slot_suffix_ = android::base::GetProperty("ro.boot.slot_suffix", "");
+    is_x86_64_ = android::base::GetProperty("ro.bionic.arch", "") == "x86_64";
 
     // Get the information of ACK modules from the test data and from the system
     // if available.
@@ -175,6 +176,7 @@ class BuiltWithDdkTest : public testing::Test {
   }
   android::base::Result<std::unordered_set<std::string>> ack_modules_;
   std::string slot_suffix_;
+  bool is_x86_64_ = false;
 };
 
 std::string ModuleHash(const std::string& name, const std::string& author,
@@ -283,7 +285,8 @@ TEST_F(BuiltWithDdkTest, BootModules) {
   if (!std::filesystem::exists(boot_path)) {
     GTEST_SKIP() << "Boot path " << boot_path << " does not exist.";
   }
-  const auto extracted_ramdisk = android::ExtractRamdiskToDirectory(boot_path);
+  const auto extracted_ramdisk =
+      android::ExtractRamdiskToDirectory(boot_path, is_x86_64_);
   ASSERT_TRUE(extracted_ramdisk.ok())
       << "Failed to extract ramdisk: " << extracted_ramdisk.error();
   InspectExtractedRamdisk((*extracted_ramdisk)->path, ack_modules_.value());
@@ -299,7 +302,7 @@ TEST_F(BuiltWithDdkTest, VendorBootModules) {
     GTEST_SKIP() << "Boot path " << vendor_boot_path << " does not exist.";
   }
   const auto extracted_vendor_ramdisks =
-      android::ExtractVendorRamdisks(vendor_boot_path);
+      android::ExtractVendorRamdisks(vendor_boot_path, is_x86_64_);
 
   ASSERT_TRUE(extracted_vendor_ramdisks.ok())
       << "Failed to extract vendor_ramdisk: "
